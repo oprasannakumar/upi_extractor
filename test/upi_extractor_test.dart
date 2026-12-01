@@ -34,7 +34,7 @@ View History Recharge Again Split Expense Share Receipt
       final mappings = MappingService.defaultMappings;
       final tx = UpiExtractorService.parseRecognizedText(rechargeOcr, mappings);
 
-      expect(tx.date, '19-11-2026');
+      expect(tx.date, '19/Nov/2026');
       expect(tx.app, 'PhonePe');
       expect(tx.name, 'Airtel Prepaid');
       expect(tx.id, 'NB26111911361321896074802');
@@ -78,7 +78,7 @@ UTR: 634956508906
       final mappings = MappingService.defaultMappings;
       final tx = UpiExtractorService.parseRecognizedText(ocr, mappings);
 
-      expect(tx.date, '22-11-2026');
+      expect(tx.date, '22/Nov/2026');
       expect(tx.app, 'PhonePe');
       expect(tx.amount, 500.0);
       expect(tx.charges, 0.0);
@@ -148,7 +148,7 @@ dinner with team
       ]);
 
       final tx = UpiTransaction(
-        date: '22-11-2026',
+        date: '22/Nov/2026',
         app: 'PhonePe',
         name: 'NAGARANI KONDRU',
         id: 'T2611221930192121195449',
@@ -164,7 +164,7 @@ dinner with team
 
       final row = tx.toSheetRow();
       expect(row.length, 13);
-      expect(row[0], '22-11-2026'); // Date
+      expect(row[0], '22/Nov/2026'); // Date
       expect(row[1], 'PhonePe'); // app
       expect(row[2], 'NAGARANI KONDRU'); // Name
       expect(row[3], 'OUT'); // direction (plain text without red/green balls)
@@ -206,6 +206,17 @@ dinner with team
       // Unmatched returns Transfer to Others
       final cat4 = CategoryMappingService.categorize('random payment note XYZ123', mappings: customMappings);
       expect(cat4, 'Transfer to Others');
+    });
+
+    test('Normalizes legacy date formats to dd/MMM/yyyy and generates Ref', () {
+      expect(UpiTransaction.normalizeDate('22-11-2026'), '22/Nov/2026');
+      expect(UpiTransaction.normalizeDate('2026-12-01'), '01/Dec/2026');
+      expect(UpiTransaction.normalizeDate('01/12/2026'), '01/Dec/2026');
+      expect(UpiTransaction.normalizeDate('19 Nov 2026'), '19/Nov/2026');
+      expect(UpiTransaction.normalizeDate('05/Jan/2026'), '05/Jan/2026');
+
+      final ref = UpiTransaction.generateRef('01/Dec/2026', 'T261201105100001');
+      expect(ref.startsWith('REF-20261201-'), isTrue);
     });
   });
 }

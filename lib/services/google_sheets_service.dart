@@ -330,7 +330,8 @@ class GoogleSheetsService extends ChangeNotifier {
 
   /// Converts a row of values from "Details" sheet into a UpiTransaction instance
   static UpiTransaction _rowToTransaction(List<dynamic> row, {String fallbackDate = ''}) {
-    final dateStr = row.isNotEmpty ? row[0].toString().trim() : fallbackDate;
+    final rawDateStr = row.isNotEmpty ? row[0].toString().trim() : fallbackDate;
+    final dateStr = UpiTransaction.normalizeDate(rawDateStr.isNotEmpty ? rawDateStr : fallbackDate);
     final appStr = row.length > 1 ? row[1].toString().trim() : 'PhonePe';
     final nameStr = row.length > 2 ? row[2].toString().trim() : '';
     final rawDir = row.length > 3 ? row[3].toString().replaceAll(RegExp(r'[🔴🟢]'), '').trim() : 'OUT';
@@ -513,14 +514,14 @@ class GoogleSheetsService extends ChangeNotifier {
       return [];
     }
 
-    final cleanTarget = _normalizeDate(targetDate);
+    final cleanTarget = UpiTransaction.normalizeDate(targetDate);
     final List<UpiTransaction> results = [];
 
     for (final row in rows) {
       if (row.isEmpty) continue;
 
       final rowDateStr = row.isNotEmpty ? row[0].toString().trim() : '';
-      if (cleanTarget.isNotEmpty && _normalizeDate(rowDateStr) != cleanTarget) {
+      if (cleanTarget.isNotEmpty && UpiTransaction.normalizeDate(rowDateStr) != cleanTarget) {
         continue;
       }
 
@@ -528,27 +529,5 @@ class GoogleSheetsService extends ChangeNotifier {
     }
 
     return results;
-  }
-
-  /// Normalizes date strings like "22-11-2026", "22/11/2026", "2026-11-22" into uniform "22-11-2026"
-  static String _normalizeDate(String input) {
-    final clean = input.replaceAll('/', '-').replaceAll('.', '-').trim();
-    final parts = clean.split('-');
-    if (parts.length == 3) {
-      if (parts[0].length == 4) {
-        // yyyy-MM-dd -> dd-MM-yyyy
-        final y = parts[0];
-        final m = parts[1].padLeft(2, '0');
-        final d = parts[2].padLeft(2, '0');
-        return '$d-$m-$y';
-      } else if (parts[2].length == 4) {
-        // dd-MM-yyyy
-        final d = parts[0].padLeft(2, '0');
-        final m = parts[1].padLeft(2, '0');
-        final y = parts[2];
-        return '$d-$m-$y';
-      }
-    }
-    return clean;
   }
 }

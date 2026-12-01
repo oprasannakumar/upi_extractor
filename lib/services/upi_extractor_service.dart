@@ -139,7 +139,7 @@ class UpiExtractorService {
         : _extractAmount(lines, rawText, extractedAccDigits);
 
     // 6. Extract Date
-    String date = DateFormat('dd-MM-yyyy').format(DateTime.now());
+    String date = UpiTransaction.formatDate(DateTime.now());
     final dateNamedMonthRegex = RegExp(
       r'(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4})',
       caseSensitive: false,
@@ -148,9 +148,9 @@ class UpiExtractorService {
     if (matchNamed != null) {
       try {
         final parsed = DateFormat('d MMM yyyy').parseLoose(matchNamed.group(1)!);
-        date = DateFormat('dd-MM-yyyy').format(parsed);
+        date = UpiTransaction.formatDate(parsed);
       } catch (_) {
-        date = matchNamed.group(1)!;
+        date = UpiTransaction.normalizeDate(matchNamed.group(1)!);
       }
     } else {
       final dateNumericRegex = RegExp(r'(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})');
@@ -160,7 +160,7 @@ class UpiExtractorService {
         String month = matchNumeric.group(2)!.padLeft(2, '0');
         String year = matchNumeric.group(3)!;
         if (year.length == 2) year = '20$year';
-        date = '$day-$month-$year';
+        date = UpiTransaction.normalizeDate('$day-$month-$year');
       }
     }
 

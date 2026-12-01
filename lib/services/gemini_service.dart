@@ -77,7 +77,7 @@ class GeminiService {
 You are an expert UPI receipt OCR system for Indian payments (PhonePe, Google Pay, Paytm, etc.).
 Extract the exact data into JSON format:
 {
-  "date": "Date formatted strictly as dd-MM-yyyy (e.g. 22-11-2026)",
+  "date": "Date formatted strictly as dd/MMM/yyyy (e.g. 22/Nov/2026)",
   "app": "UPI app name (e.g. PhonePe, Google Pay, Paytm)",
   "name": "Exact Payee or Recipient full name",
   "id": "Transaction ID or UTR number",
@@ -131,7 +131,7 @@ Return ONLY valid JSON.
 
     final Map<String, dynamic> parsed = json.decode(contentText);
 
-    final String date = parsed['date'] ?? '';
+    final String date = UpiTransaction.normalizeDate(parsed['date']?.toString() ?? '');
     final String app = parsed['app'] ?? 'UPI';
     final String name = parsed['name'] ?? '';
     final String id = parsed['id'] ?? '';

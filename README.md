@@ -77,7 +77,7 @@ The application structures and synchronizes every transaction to the `"account l
 
 | Col | Header | Description | Example |
 |---|---|---|---|
-| **A** | `Date` | Transaction date (`dd-MM-yyyy`) | `22-11-2026` |
+| **A** | `Date` | Transaction date (`dd/MMM/yyyy`) | `22/Nov/2026` |
 | **B** | `app` | UPI Application name | `PhonePe` |
 | **C** | `Name` | Payee / Recipient / Merchant name | `Airtel Prepaid` |
 | **D** | `direction` | Payment direction (`OUT` or `IN`) | `OUT` |

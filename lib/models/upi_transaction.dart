@@ -1,7 +1,44 @@
 import 'dart:convert';
 import 'dart:math';
+import 'package:intl/intl.dart';
 
 class UpiTransaction {
+  static const String dateFormatPattern = 'dd/MMM/yyyy';
+
+  static DateTime? tryParseDate(String input) {
+    final s = input.trim();
+    if (s.isEmpty) return null;
+    const formats = [
+      'dd/MMM/yyyy',
+      'd/MMM/yyyy',
+      'dd-MMM-yyyy',
+      'd-MMM-yyyy',
+      'dd MMM yyyy',
+      'd MMM yyyy',
+      'dd-MM-yyyy',
+      'd-M-yyyy',
+      'dd/MM/yyyy',
+      'd/M/yyyy',
+      'yyyy-MM-dd',
+      'yyyy/MM/dd',
+    ];
+    for (final fmt in formats) {
+      try {
+        return DateFormat(fmt).parseLoose(s);
+      } catch (_) {}
+    }
+    return DateTime.tryParse(s);
+  }
+
+  static String formatDate(DateTime dt) => DateFormat(dateFormatPattern).format(dt);
+
+  static String normalizeDate(String input) {
+    final dt = tryParseDate(input);
+    if (dt != null) {
+      return formatDate(dt);
+    }
+    return input.trim();
+  }
   String date;
   String app;
   String name;
@@ -37,11 +74,9 @@ class UpiTransaction {
 
   static String generateRef(String dateStr, String idStr) {
     String datePart = '20261122';
-    final parts = dateStr.split('-');
-    if (parts.length == 3) {
-      if (parts[2].length == 4) {
-        datePart = '${parts[2]}${parts[1].padLeft(2, '0')}${parts[0].padLeft(2, '0')}';
-      }
+    final dt = tryParseDate(dateStr);
+    if (dt != null) {
+      datePart = DateFormat('yyyyMMdd').format(dt);
     }
 
     String suffix = '';

@@ -45,31 +45,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
     });
   }
 
-  String _normalizeDate(String input) {
-    final clean = input.replaceAll('/', '-').replaceAll('.', '-').trim();
-    final parts = clean.split('-');
-    if (parts.length == 3) {
-      if (parts[0].length == 4) {
-        return '${parts[2].padLeft(2, '0')}-${parts[1].padLeft(2, '0')}-${parts[0]}';
-      } else if (parts[2].length == 4) {
-        return '${parts[0].padLeft(2, '0')}-${parts[1].padLeft(2, '0')}-${parts[2]}';
-      }
-    }
-    return clean;
-  }
-
   List<BatchRecord> get _filteredBatches {
     if (_filterDate == null) return _batches;
-    final targetStr = DateFormat('dd-MM-yyyy').format(_filterDate!);
+    final targetStr = UpiTransaction.formatDate(_filterDate!);
     return _batches.where((b) {
-      return b.items.any((item) => _normalizeDate(item.date) == targetStr);
+      return b.items.any((item) => UpiTransaction.normalizeDate(item.date) == targetStr);
     }).toList();
   }
 
   List<UpiTransaction> get _filteredSingles {
     if (_filterDate == null) return _singleHistory;
-    final targetStr = DateFormat('dd-MM-yyyy').format(_filterDate!);
-    return _singleHistory.where((item) => _normalizeDate(item.date) == targetStr).toList();
+    final targetStr = UpiTransaction.formatDate(_filterDate!);
+    return _singleHistory.where((item) => UpiTransaction.normalizeDate(item.date) == targetStr).toList();
   }
 
   Future<void> _pickDate() async {
@@ -89,7 +76,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Future<void> _fetchFromSheetsForDate() async {
     final targetDate = _filterDate ?? DateTime.now();
-    final dateStr = DateFormat('dd-MM-yyyy').format(targetDate);
+    final dateStr = UpiTransaction.formatDate(targetDate);
 
     final sheetsService = GoogleSheetsService.instance;
     await sheetsService.init();
@@ -354,7 +341,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               const SizedBox(width: 8),
                               Text(
                                 _filterDate != null
-                                    ? DateFormat('dd-MM-yyyy').format(_filterDate!)
+                                    ? UpiTransaction.formatDate(_filterDate!)
                                     : 'Select Date',
                                 style: TextStyle(
                                   fontWeight: _filterDate != null ? FontWeight.bold : FontWeight.w600,
@@ -414,7 +401,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             const SizedBox(height: 12),
             Text(
               _filterDate != null
-                  ? 'No batches found for ${DateFormat('dd-MM-yyyy').format(_filterDate!)}'
+                  ? 'No batches found for ${UpiTransaction.formatDate(_filterDate!)}'
                   : 'No batch extractions saved yet',
               style: const TextStyle(fontSize: 16, color: Colors.grey),
             ),
@@ -592,7 +579,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             const SizedBox(height: 12),
             Text(
               _filterDate != null
-                  ? 'No transactions found for ${DateFormat('dd-MM-yyyy').format(_filterDate!)}'
+                  ? 'No transactions found for ${UpiTransaction.formatDate(_filterDate!)}'
                   : 'No single extractions in history',
               style: const TextStyle(fontSize: 16, color: Colors.grey),
             ),

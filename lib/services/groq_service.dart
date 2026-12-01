@@ -55,7 +55,7 @@ class GroqService {
 You are an expert Indian UPI receipt data extractor for PhonePe, Google Pay, Paytm, etc.
 Extract the transaction details into pure JSON:
 {
-  "date": "Date strictly formatted as dd-MM-yyyy (e.g. 22-11-2026)",
+  "date": "Date strictly formatted as dd/MMM/yyyy (e.g. 22/Nov/2026)",
   "app": "UPI app name (e.g. PhonePe, Google Pay, Paytm)",
   "name": "Full Payee / Recipient or Sender name",
   "id": "Transaction ID or UTR number",
@@ -140,7 +140,7 @@ Output ONLY valid JSON.
 
     final Map<String, dynamic> parsed = json.decode(contentText);
 
-    final String date = parsed['date'] ?? '';
+    final String date = UpiTransaction.normalizeDate(parsed['date']?.toString() ?? '');
     final String app = parsed['app'] ?? 'UPI';
     final String name = parsed['name'] ?? '';
     final String id = parsed['id'] ?? '';
