@@ -269,6 +269,176 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 115,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey.shade600,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              value.trim().isEmpty ? 'null' : value,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showTransactionDetailSheet(UpiTransaction tx) {
+    final isOut = tx.cleanDirection == 'OUT';
+    final amountStr = tx.amount % 1 == 0 ? tx.amount.toInt().toString() : tx.amount.toStringAsFixed(2);
+    final chargesStr = tx.charges % 1 == 0 ? tx.charges.toInt().toString() : tx.charges.toStringAsFixed(2);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.72,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (sheetCtx, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade400,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: isOut ? Colors.red.shade100 : Colors.green.shade100,
+                        child: Icon(
+                          isOut ? Icons.arrow_outward : Icons.arrow_downward,
+                          color: isOut ? Colors.red.shade800 : Colors.green.shade800,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tx.name.isNotEmpty ? tx.name : 'Unknown Payee',
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '${tx.date} • ${tx.app}',
+                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '₹$amountStr',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: isOut ? Colors.red.shade700 : Colors.green.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollController,
+                      children: [
+                        _buildDetailRow('📅 Date', tx.date),
+                        _buildDetailRow('📱 App', tx.app),
+                        _buildDetailRow('👤 Name', tx.name),
+                        _buildDetailRow('🆔 Transaction ID', tx.id),
+                        _buildDetailRow('📝 Message', tx.msg),
+                        _buildDetailRow('💰 Amount', '₹$amountStr'),
+                        _buildDetailRow('💸 Charges', '₹$chargesStr'),
+                        _buildDetailRow('📊 Direction', tx.cleanDirection),
+                        _buildDetailRow('⇄ Mode / Type', tx.type),
+                        _buildDetailRow('🏢 Account', tx.account),
+                        _buildDetailRow('🏷️ Category', tx.category),
+                        _buildDetailRow('🔗 Reference', tx.ref),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.copy, size: 18),
+                          label: const Text('Copy'),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _copySingle(tx);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.table_chart, size: 18, color: Colors.green),
+                          label: const Text('Sync'),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _syncToSheets([tx]);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text('Edit'),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showEditTransactionSheet(tx);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildEditField(
     String label,
     TextEditingController ctrl, {
@@ -771,7 +941,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           return ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            onTap: () => _showEditTransactionSheet(item),
+                            onTap: () => _showTransactionDetailSheet(item),
                             title: Text(
                               '${itemIdx + 1}. ${item.name}',
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
@@ -871,8 +1041,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         return Card(
           elevation: 0.8,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _showTransactionDetailSheet(item),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -980,8 +1153,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ],
             ),
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
+}
 }
