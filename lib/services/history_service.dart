@@ -93,6 +93,66 @@ class HistoryService {
     await prefs.remove(_batchHistoryKey);
   }
 
+  /// Update an existing transaction across both single history and batch history.
+  /// Matches by [originalId] / [tx.id] (when valid) or [originalRef] / [tx.ref].
+  static Future<void> updateTransaction(
+    UpiTransaction updated, {
+    String? originalId,
+    String? originalRef,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final matchIds = <String>{
+      if (originalId != null && originalId.trim().isNotEmpty && originalId.trim().toLowerCase() != 'n/a')
+        originalId.trim().toLowerCase(),
+      if (updated.id.trim().isNotEmpty && updated.id.trim().toLowerCase() != 'n/a')
+        updated.id.trim().toLowerCase(),
+    };
+    final matchRefs = <String>{
+      if (originalRef != null && originalRef.trim().isNotEmpty) originalRef.trim().toLowerCase(),
+      if (updated.ref.trim().isNotEmpty) updated.ref.trim().toLowerCase(),
+    };
+
+    bool matches(UpiTransaction item) {
+      final itemId = item.id.trim().toLowerCase();
+      if (itemId.isNotEmpty && itemId != 'n/a' && matchIds.contains(itemId)) {
+        return true;
+      }
+      final itemRef = item.ref.trim().toLowerCase();
+      if (itemRef.isNotEmpty && matchRefs.contains(itemRef)) {
+        return true;
+      }
+      return false;
+    }
+
+    // 1. Update in single history
+    final history = await loadHistory();
+    bool historyChanged = false;
+    for (int i = 0; i < history.length; i++) {
+      if (matches(history[i])) {
+        history[i] = updated;
+        historyChanged = true;
+      }
+    }
+    if (historyChanged) {
+      await prefs.setString(_singleHistoryKey, json.encode(history.map((e) => e.toMap()).toList()));
+    }
+
+    // 2. Update in batch history
+    final batches = await loadBatches();
+    bool batchesChanged = false;
+    for (final batch in batches) {
+      for (int i = 0; i < batch.items.length; i++) {
+        if (matches(batch.items[i])) {
+          batch.items[i] = updated;
+          batchesChanged = true;
+        }
+      }
+    }
+    if (batchesChanged) {
+      await prefs.setString(_batchHistoryKey, json.encode(batches.map((e) => e.toMap()).toList()));
+    }
+  }
+
   /// Load all transactions across single items and batches
   static Future<List<UpiTransaction>> getAllTransactions() async {
     final singleList = await loadHistory();

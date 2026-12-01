@@ -478,6 +478,114 @@ class GoogleSheetsService extends ChangeNotifier {
     }
   }
 
+  /// Update an existing transaction row in "account ledger" > "Details" by Transaction ID or Reference.
+  /// If not found in the sheet, appends it as a new row.
+  Future<SyncResult> updateTransactionInSheet(
+    UpiTransaction tx, {
+    String? originalId,
+    String? originalRef,
+  }) async {
+    await init();
+
+    if (!isConnected) {
+      return SyncResult.failure(
+        'Google Account is not connected. Please connect your Google account first.',
+      );
+    }
+
+    try {
+      final client = await _googleSignIn.authenticatedClient();
+      if (client == null) {
+        final res = await signIn();
+        if (!res.success) {
+          throw Exception('Google Account authentication expired. Please reconnect.');
+        }
+      }
+      final authClient = await _googleSignIn.authenticatedClient();
+      if (authClient == null) {
+        throw Exception('Unable to acquire authenticated Google HTTP client');
+      }
+
+      final driveApi = drive.DriveApi(authClient);
+      final sheetsApi = sheets.SheetsApi(authClient);
+
+      final ssId = await _ensureSpreadsheetAndSheet(sheetsApi, driveApi);
+      final existingResponse = await sheetsApi.spreadsheets.values.get(
+        ssId,
+        'Details!A2:M',
+      );
+      final existingRows = existingResponse.values ?? [];
+
+      final candidateIds = <String>{
+        if (originalId != null && originalId.trim().isNotEmpty && originalId.trim().toLowerCase() != 'n/a')
+          originalId.trim().toLowerCase(),
+        if (tx.id.trim().isNotEmpty && tx.id.trim().toLowerCase() != 'n/a')
+          tx.id.trim().toLowerCase(),
+      };
+      final candidateRefs = <String>{
+        if (originalRef != null && originalRef.trim().isNotEmpty) originalRef.trim().toLowerCase(),
+        if (tx.ref.trim().isNotEmpty) tx.ref.trim().toLowerCase(),
+      };
+
+      int? matchedRowNumber;
+      for (int i = 0; i < existingRows.length; i++) {
+        final row = existingRows[i];
+        final rowId = row.length > 5 ? row[5].toString().trim().toLowerCase() : '';
+        if (rowId.isNotEmpty && rowId != 'n/a' && candidateIds.contains(rowId)) {
+          matchedRowNumber = i + 2; // 1-based sheet row (A2 is index 0)
+          break;
+        }
+      }
+
+      if (matchedRowNumber == null && candidateRefs.isNotEmpty) {
+        for (int i = 0; i < existingRows.length; i++) {
+          final row = existingRows[i];
+          final rowRef = row.length > 11 ? row[11].toString().trim().toLowerCase() : '';
+          if (rowRef.isNotEmpty && candidateRefs.contains(rowRef)) {
+            matchedRowNumber = i + 2;
+            break;
+          }
+        }
+      }
+
+      final url = 'https://docs.google.com/spreadsheets/d/$ssId/edit';
+
+      if (matchedRowNumber != null) {
+        final range = 'Details!A$matchedRowNumber:M$matchedRowNumber';
+        await sheetsApi.spreadsheets.values.update(
+          sheets.ValueRange(values: [tx.toSheetRow()]),
+          ssId,
+          range,
+          valueInputOption: 'USER_ENTERED',
+        );
+        return SyncResult.success(
+          count: 1,
+          newlySavedCount: 1,
+          spreadsheetId: ssId,
+          spreadsheetUrl: url,
+          customMessage: 'Updated record in "account ledger" > "Details" (Row $matchedRowNumber)',
+        );
+      } else {
+        await sheetsApi.spreadsheets.values.append(
+          sheets.ValueRange(values: [tx.toSheetRow()]),
+          ssId,
+          'Details!A:M',
+          valueInputOption: 'USER_ENTERED',
+          insertDataOption: 'INSERT_ROWS',
+        );
+        return SyncResult.success(
+          count: 1,
+          newlySavedCount: 1,
+          spreadsheetId: ssId,
+          spreadsheetUrl: url,
+        );
+      }
+    } catch (e) {
+      debugPrint('Google Sheets update error: $e');
+      return SyncResult.failure('Sheets update error: $e');
+    }
+  }
+
   /// Fetch saved transactions from "account ledger" > "Details" based on selected date
   Future<List<UpiTransaction>> fetchTransactionsByDate(String targetDate) async {
     await init();

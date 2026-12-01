@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/batch_record.dart';
 import '../models/upi_transaction.dart';
+import '../services/category_mapping_service.dart';
 import '../services/google_sheets_service.dart';
 import '../services/history_service.dart';
 import '../widgets/google_sheets_sheet.dart';
@@ -268,6 +269,253 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  Widget _buildEditField(
+    String label,
+    TextEditingController ctrl, {
+    TextInputType keyboardType = TextInputType.text,
+    void Function(String)? onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: ctrl,
+        keyboardType: keyboardType,
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showEditTransactionSheet(UpiTransaction tx) async {
+    final originalId = tx.id;
+    final originalRef = tx.ref;
+    final catMappings = await CategoryMappingService.loadMappings();
+    if (!mounted) return;
+
+    final dateCtrl = TextEditingController(text: tx.date);
+    final appCtrl = TextEditingController(text: tx.app);
+    final nameCtrl = TextEditingController(text: tx.name);
+    final idCtrl = TextEditingController(text: tx.id);
+    final msgCtrl = TextEditingController(text: tx.msg);
+    final amountCtrl = TextEditingController(
+      text: tx.amount % 1 == 0 ? tx.amount.toInt().toString() : tx.amount.toString(),
+    );
+    final chargesCtrl = TextEditingController(
+      text: tx.charges % 1 == 0 ? tx.charges.toInt().toString() : tx.charges.toString(),
+    );
+    final directionCtrl = TextEditingController(text: tx.cleanDirection);
+    final typeCtrl = TextEditingController(text: tx.type);
+    final accountCtrl = TextEditingController(text: tx.account);
+    final categoryCtrl = TextEditingController(text: tx.category);
+    final refCtrl = TextEditingController(text: tx.ref);
+
+    bool isSavingSheet = false;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            void applyControllerValues() {
+              tx.date = UpiTransaction.normalizeDate(dateCtrl.text.trim());
+              tx.app = appCtrl.text.trim();
+              tx.name = nameCtrl.text.trim();
+              tx.id = idCtrl.text.trim();
+              tx.msg = msgCtrl.text.trim();
+              tx.amount = double.tryParse(amountCtrl.text.trim()) ?? tx.amount;
+              tx.charges = double.tryParse(chargesCtrl.text.trim()) ?? tx.charges;
+              final rawDir = directionCtrl.text.trim().toUpperCase();
+              tx.direction = rawDir.contains('IN') ? 'IN' : 'OUT';
+              tx.type = typeCtrl.text.trim();
+              tx.account = accountCtrl.text.trim();
+              tx.category = categoryCtrl.text.trim();
+              tx.ref = refCtrl.text.trim().isNotEmpty
+                  ? refCtrl.text.trim()
+                  : UpiTransaction.generateRef(tx.date, tx.id);
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(
+                top: 20,
+                left: 20,
+                right: 20,
+                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Edit Transaction',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: isSavingSheet ? null : () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    _buildEditField('📅 Date (dd/MMM/yyyy)', dateCtrl),
+                    _buildEditField('📱 App', appCtrl),
+                    _buildEditField('👤 Name', nameCtrl),
+                    _buildEditField('🆔 Transaction ID', idCtrl),
+                    _buildEditField(
+                      '📝 Msg',
+                      msgCtrl,
+                      onChanged: (newMsg) {
+                        final matched = CategoryMappingService.categorize(
+                          newMsg,
+                          name: nameCtrl.text,
+                          mappings: catMappings,
+                        );
+                        if (matched != 'Transfer to Others') {
+                          categoryCtrl.text = matched;
+                        }
+                      },
+                    ),
+                    _buildEditField(
+                      '💰 Amount',
+                      amountCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    ),
+                    _buildEditField(
+                      '💸 Charges',
+                      chargesCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    ),
+                    _buildEditField('📊 Direction (OUT / IN)', directionCtrl),
+                    _buildEditField('⇄ Mode / Type', typeCtrl),
+                    _buildEditField('🏢 Account', accountCtrl),
+                    _buildEditField('🏷️ Category', categoryCtrl),
+                    _buildEditField('🔗 Ref', refCtrl),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.save_outlined, size: 18),
+                            label: const Text('Save Locally'),
+                            onPressed: isSavingSheet
+                                ? null
+                                : () async {
+                                    applyControllerValues();
+                                    await HistoryService.updateTransaction(
+                                      tx,
+                                      originalId: originalId,
+                                      originalRef: originalRef,
+                                    );
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                    await _loadAll();
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Saved changes to local history!'),
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
+                                  },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            icon: isSavingSheet
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.cloud_done_outlined, size: 18),
+                            label: Text(isSavingSheet ? 'Saving...' : 'Save & Update Sheet'),
+                            onPressed: isSavingSheet
+                                ? null
+                                : () async {
+                                    applyControllerValues();
+                                    await HistoryService.updateTransaction(
+                                      tx,
+                                      originalId: originalId,
+                                      originalRef: originalRef,
+                                    );
+
+                                    final sheetsService = GoogleSheetsService.instance;
+                                    await sheetsService.init();
+                                    if (!sheetsService.isConnected) {
+                                      if (ctx.mounted) Navigator.pop(ctx);
+                                      await _loadAll();
+                                      if (mounted) {
+                                        GoogleSheetsSheet.show(
+                                          context,
+                                          pendingTransactions: [tx],
+                                        );
+                                      }
+                                      return;
+                                    }
+
+                                    setSheetState(() => isSavingSheet = true);
+                                    final res = await sheetsService.updateTransactionInSheet(
+                                      tx,
+                                      originalId: originalId,
+                                      originalRef: originalRef,
+                                    );
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                    await _loadAll();
+
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(res.message),
+                                        backgroundColor:
+                                            res.success ? Colors.green.shade800 : Colors.red.shade700,
+                                        behavior: SnackBarBehavior.floating,
+                                        action: res.success && res.spreadsheetUrl != null
+                                            ? SnackBarAction(
+                                                label: 'VIEW',
+                                                textColor: Colors.white,
+                                                onPressed: () async {
+                                                  final uri = Uri.parse(res.spreadsheetUrl!);
+                                                  if (await canLaunchUrl(uri)) {
+                                                    await launchUrl(
+                                                      uri,
+                                                      mode: LaunchMode.externalApplication,
+                                                    );
+                                                  }
+                                                },
+                                              )
+                                            : null,
+                                      ),
+                                    );
+                                  },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -523,6 +771,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           return ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
+                            onTap: () => _showEditTransactionSheet(item),
                             title: Text(
                               '${itemIdx + 1}. ${item.name}',
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
@@ -535,23 +784,35 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  '₹$itemAmt',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    color: Colors.red,
-                                  ),
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '₹$itemAmt',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                    if (item.charges > 0)
+                                      Text(
+                                        '+₹${item.charges % 1 == 0 ? item.charges.toInt() : item.charges} fee',
+                                        style: const TextStyle(fontSize: 10, color: Colors.orange),
+                                      ),
+                                  ],
                                 ),
-                                if (item.charges > 0)
-                                  Text(
-                                    '+₹${item.charges % 1 == 0 ? item.charges.toInt() : item.charges} fee',
-                                    style: const TextStyle(fontSize: 10, color: Colors.orange),
-                                  ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined, size: 18),
+                                  tooltip: 'Edit & Save',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => _showEditTransactionSheet(item),
+                                ),
                               ],
                             ),
                           );
@@ -692,6 +953,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          tooltip: 'Edit & Save',
+                          onPressed: () => _showEditTransactionSheet(item),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.table_chart, size: 18, color: Colors.green),
                           tooltip: 'Sync to Sheets',
