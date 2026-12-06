@@ -80,7 +80,7 @@ Extract the exact data into JSON format:
   "date": "Date formatted strictly as dd/MMM/yyyy (e.g. 22/Nov/2026)",
   "app": "UPI app name (e.g. PhonePe, Google Pay, Paytm)",
   "name": "Exact Payee or Recipient full name",
-  "id": "Transaction ID or UTR number",
+  "id": "12-digit UTR number (or UPI Ref No); only use Transaction ID if UTR is not present",
   "msg": "Payment message or note (e.g. 'advance salary')",
   "amount": numeric base purchase/recharge amount (e.g. 548 if itemized, or total debited amount),
   "charges": numeric sum of all extra fees/charges (e.g. Service fee + Convenience fee = 11.46, or 0 if no extra fees),

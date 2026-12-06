@@ -37,7 +37,7 @@ View History Recharge Again Split Expense Share Receipt
       expect(tx.date, '19/Nov/2026');
       expect(tx.app, 'PhonePe');
       expect(tx.name, 'Airtel Prepaid');
-      expect(tx.id, 'NB26111911361321896074802');
+      expect(tx.id, '248458488364');
       // Base recharge amount
       expect(tx.amount, 548.0);
       // Itemized charges: 5 + 6.46 = 11.46
@@ -80,6 +80,7 @@ UTR: 634956508906
 
       expect(tx.date, '22/Nov/2026');
       expect(tx.app, 'PhonePe');
+      expect(tx.id, '634956508906');
       expect(tx.amount, 500.0);
       expect(tx.charges, 0.0);
       expect(tx.category, 'Transfer to Others');

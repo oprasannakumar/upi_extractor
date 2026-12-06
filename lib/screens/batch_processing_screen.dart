@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/batch_record.dart';
 import '../models/upi_transaction.dart';
@@ -248,8 +249,7 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
     }
   }
 
-  void _copyAllFormatted() {
-    if (_processedResults.isEmpty) return;
+  String _buildAllFormattedText() {
     final buffer = StringBuffer();
     for (int i = 0; i < _processedResults.length; i++) {
       buffer.writeln(_processedResults[i].toFormattedString(transactionIndex: i + 1));
@@ -257,14 +257,25 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
         buffer.writeln(); // double newline
       }
     }
+    return buffer.toString().trim();
+  }
 
-    Clipboard.setData(ClipboardData(text: buffer.toString().trim()));
+  void _copyAllFormatted() {
+    if (_processedResults.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: _buildAllFormattedText()));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Copied all ${_processedResults.length} transactions in batch format!'),
         backgroundColor: Colors.green.shade700,
         behavior: SnackBarBehavior.floating,
       ),
+    );
+  }
+
+  void _shareAllFormatted() {
+    if (_processedResults.isEmpty) return;
+    SharePlus.instance.share(
+      ShareParams(text: _buildAllFormattedText()),
     );
   }
 
@@ -277,12 +288,18 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
         title: const Text('Batch Screenshot Processing'),
         actions: [
           const UserProfileAvatar(),
-          if (_processedResults.isNotEmpty)
+          if (_processedResults.isNotEmpty) ...[
             IconButton(
               icon: const Icon(Icons.copy_all),
               tooltip: 'Copy All Formatted',
               onPressed: _copyAllFormatted,
             ),
+            IconButton(
+              icon: const Icon(Icons.share),
+              tooltip: 'Share All Formatted',
+              onPressed: _shareAllFormatted,
+            ),
+          ],
         ],
       ),
       body: Column(
@@ -432,8 +449,10 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 10),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    spacing: 4,
+                                    runSpacing: 2,
                                     children: [
                                       TextButton.icon(
                                         icon: _reextractingIndices.contains(i)
@@ -461,7 +480,7 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
                                       const SizedBox(width: 8),
                                       TextButton.icon(
                                         icon: const Icon(Icons.copy, size: 16),
-                                        label: const Text('Copy Item'),
+                                        label: const Text('Copy'),
                                         onPressed: () {
                                           Clipboard.setData(
                                             ClipboardData(
@@ -472,6 +491,17 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
                                             SnackBar(
                                               content: Text('Copied Transaction #${i + 1} details!'),
                                               behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      TextButton.icon(
+                                        icon: const Icon(Icons.share, size: 16),
+                                        label: const Text('Share'),
+                                        onPressed: () {
+                                          SharePlus.instance.share(
+                                            ShareParams(
+                                              text: item.toFormattedString(transactionIndex: i + 1),
                                             ),
                                           );
                                         },
@@ -513,7 +543,14 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
                       label: Text('Copy All (${_processedResults.length})'),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    style: IconButton.styleFrom(padding: const EdgeInsets.all(14)),
+                    onPressed: _shareAllFormatted,
+                    icon: const Icon(Icons.share),
+                    tooltip: 'Share All',
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     flex: 2,
                     child: FilledButton.tonalIcon(

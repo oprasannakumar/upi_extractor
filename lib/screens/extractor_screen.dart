@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/account_mapping.dart';
 import '../models/category_mapping.dart';
@@ -222,6 +223,13 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
         backgroundColor: Colors.green.shade700,
         behavior: SnackBarBehavior.floating,
       ),
+    );
+  }
+
+  void _shareExtractedData() {
+    if (_extractedTransaction == null) return;
+    SharePlus.instance.share(
+      ShareParams(text: _extractedTransaction!.toFormattedString()),
     );
   }
 
@@ -715,6 +723,11 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
                                 tooltip: 'Copy All',
                                 onPressed: _copyToClipboard,
                               ),
+                              IconButton(
+                                icon: const Icon(Icons.share),
+                                tooltip: 'Share Output',
+                                onPressed: _shareExtractedData,
+                              ),
                             ],
                           ),
                         ],
@@ -748,21 +761,39 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
                       ),
 
                       const SizedBox(height: 16),
-                      // Primary Copy Button - Full Width & Clean
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 13),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      // Primary Copy & Share Buttons
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              onPressed: _copyToClipboard,
+                              icon: const Icon(Icons.copy_all, size: 18),
+                              label: const Text(
+                                'Copy Output',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                              ),
+                            ),
                           ),
-                          onPressed: _copyToClipboard,
-                          icon: const Icon(Icons.copy_all),
-                          label: const Text(
-                            'Copy Output',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              onPressed: _shareExtractedData,
+                              icon: const Icon(Icons.share, size: 18),
+                              label: const Text(
+                                'Share Output',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                       const SizedBox(height: 10),
                       // Secondary Action Buttons

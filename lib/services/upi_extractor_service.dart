@@ -242,27 +242,41 @@ class UpiExtractorService {
       }
     }
 
-    // 8. Extract Transaction ID (Supports T... and NB... and numeric UTR)
+    // 8. Extract UTR Number first (falls back to Transaction ID only if UTR is absent)
     String id = "";
-    final phonePeIdRegex = RegExp(r'((?:NB|T)\d{18,25})');
-    final phonePeMatch = phonePeIdRegex.firstMatch(rawText);
-    if (phonePeMatch != null) {
-      id = phonePeMatch.group(1)!;
+    final utrRegex = RegExp(
+      r'(?:utr(?:\s*no)?|upi\s*ref(?:\s*no)?)\s*[:\-#]?\s*([A-Z0-9]{10,26})',
+      caseSensitive: false,
+    );
+    final utrMatch = utrRegex.firstMatch(rawText);
+    if (utrMatch != null) {
+      id = utrMatch.group(1)!;
     } else {
-      int tidIndex = lines.indexWhere((l) => l.toLowerCase().contains('transaction id'));
-      if (tidIndex != -1 && tidIndex + 1 < lines.length) {
-        final tidCandidate = lines[tidIndex + 1].replaceAll(' ', '');
-        if (RegExp(r'^[A-Za-z0-9]{12,30}$').hasMatch(tidCandidate)) {
-          id = tidCandidate;
+      final utrIdx = lines.indexWhere((l) {
+        final low = l.toLowerCase();
+        return low == 'utr' || low.startsWith('utr:') || low.contains('upi ref');
+      });
+      if (utrIdx != -1 && utrIdx + 1 < lines.length) {
+        final utrCandidate = lines[utrIdx + 1].replaceAll(' ', '');
+        if (RegExp(r'^[A-Za-z0-9]{10,26}$').hasMatch(utrCandidate)) {
+          id = utrCandidate;
         }
       }
     }
 
     if (id.isEmpty) {
-      final utrRegex = RegExp(r'UTR[:\s]+(\d{12})', caseSensitive: false);
-      final utrMatch = utrRegex.firstMatch(rawText);
-      if (utrMatch != null) {
-        id = utrMatch.group(1)!;
+      final phonePeIdRegex = RegExp(r'((?:NB|T)\d{18,25})');
+      final phonePeMatch = phonePeIdRegex.firstMatch(rawText);
+      if (phonePeMatch != null) {
+        id = phonePeMatch.group(1)!;
+      } else {
+        int tidIndex = lines.indexWhere((l) => l.toLowerCase().contains('transaction id'));
+        if (tidIndex != -1 && tidIndex + 1 < lines.length) {
+          final tidCandidate = lines[tidIndex + 1].replaceAll(' ', '');
+          if (RegExp(r'^[A-Za-z0-9]{12,30}$').hasMatch(tidCandidate)) {
+            id = tidCandidate;
+          }
+        }
       }
     }
 

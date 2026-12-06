@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/batch_record.dart';
 import '../models/upi_transaction.dart';
@@ -149,6 +150,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  void _shareBatch(BatchRecord batch) {
+    SharePlus.instance.share(
+      ShareParams(text: batch.toFormattedBatchText()),
+    );
+  }
+
   void _copySingle(UpiTransaction tx) {
     Clipboard.setData(ClipboardData(text: tx.toFormattedString()));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -156,6 +163,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
         content: Text('Copied transaction details!'),
         behavior: SnackBarBehavior.floating,
       ),
+    );
+  }
+
+  void _shareSingle(UpiTransaction tx) {
+    SharePlus.instance.share(
+      ShareParams(text: tx.toFormattedString()),
     );
   }
 
@@ -398,7 +411,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          icon: const Icon(Icons.copy, size: 18),
+                          icon: const Icon(Icons.copy, size: 17),
                           label: const Text('Copy'),
                           onPressed: () {
                             Navigator.pop(ctx);
@@ -406,10 +419,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: OutlinedButton.icon(
-                          icon: const Icon(Icons.table_chart, size: 18, color: Colors.green),
+                          icon: const Icon(Icons.share, size: 17),
+                          label: const Text('Share'),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _shareSingle(tx);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.table_chart, size: 17, color: Colors.green),
                           label: const Text('Sync'),
                           onPressed: () {
                             Navigator.pop(ctx);
@@ -417,10 +441,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: FilledButton.icon(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          icon: const Icon(Icons.edit_outlined, size: 17),
                           label: const Text('Edit'),
                           onPressed: () {
                             Navigator.pop(ctx);
@@ -912,6 +936,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                         const SizedBox(width: 8),
                         IconButton.filledTonal(
+                          icon: const Icon(Icons.share, size: 18),
+                          tooltip: 'Share Batch',
+                          onPressed: () => _shareBatch(batch),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
                           icon: const Icon(Icons.table_chart, size: 18, color: Colors.green),
                           tooltip: 'Sync Batch to Google Sheets',
                           onPressed: () => _syncToSheets(batch.items),
@@ -1140,6 +1170,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           icon: const Icon(Icons.copy, size: 18),
                           tooltip: 'Copy details',
                           onPressed: () => _copySingle(item),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.share, size: 18),
+                          tooltip: 'Share details',
+                          onPressed: () => _shareSingle(item),
                         ),
                         IconButton(
                           icon: Icon(Icons.delete_outline, size: 18, color: Colors.red.shade400),
