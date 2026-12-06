@@ -5,14 +5,12 @@ import 'screens/account_mappings_screen.dart';
 import 'screens/batch_processing_screen.dart';
 import 'screens/extractor_screen.dart';
 import 'screens/history_screen.dart';
-import 'services/floating_capture_service.dart';
 import 'services/google_sheets_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const UpiExtractorApp());
   unawaited(GoogleSheetsService.instance.init());
-  unawaited(FloatingCaptureService.instance.init());
 }
 
 class UpiExtractorApp extends StatelessWidget {
