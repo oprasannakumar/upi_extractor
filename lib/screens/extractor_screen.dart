@@ -8,6 +8,7 @@ import '../models/category_mapping.dart';
 import '../models/upi_transaction.dart';
 import '../services/ai_pipeline_service.dart';
 import '../services/category_mapping_service.dart';
+import '../services/floating_capture_service.dart';
 import '../services/gemini_service.dart';
 import '../services/google_sheets_service.dart';
 import '../services/groq_service.dart';
@@ -41,6 +42,22 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
   void initState() {
     super.initState();
     _initAndCheckShared();
+    FloatingCaptureService.instance.onExtractionComplete = (path, tx) {
+      if (mounted) {
+        setState(() {
+          _imageFile = File(path);
+          _extractedTransaction = tx;
+          _isProcessing = false;
+          _errorMessage = null;
+        });
+      }
+    };
+  }
+
+  @override
+  void dispose() {
+    FloatingCaptureService.instance.onExtractionComplete = null;
+    super.dispose();
   }
 
   Future<void> _initAndCheckShared() async {
@@ -630,6 +647,86 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
                       },
                       icon: const Icon(Icons.collections_bookmark_outlined),
                       label: const Center(child: Text('Batch Process Multiple Screenshots')),
+                    ),
+                    const SizedBox(height: 10),
+                    // Floating Capture Bubble Toggle
+                    ListenableBuilder(
+                      listenable: FloatingCaptureService.instance,
+                      builder: (context, _) {
+                        final floating = FloatingCaptureService.instance;
+                        final isActive = floating.isRunning;
+                        return Material(
+                          color: isActive
+                              ? Colors.green.withValues(alpha: 0.12)
+                              : Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest
+                                  .withValues(alpha: 0.35),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: isActive
+                                  ? Colors.green.shade600
+                                  : Theme.of(context).colorScheme.outlineVariant,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: SwitchListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                            secondary: Icon(
+                              Icons.control_camera_rounded,
+                              color: isActive ? Colors.green.shade700 : null,
+                            ),
+                            title: const Text(
+                              'Floating Capture Bubble',
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                            ),
+                            subtitle: Text(
+                              isActive
+                                  ? 'Active over all apps • Tap bubble to capture & extract'
+                                  : 'Show floating trackball on every screen',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                            value: isActive,
+                            onChanged: (enable) async {
+                              if (!enable) {
+                                await floating.stop();
+                                return;
+                              }
+                              final status = await floating.start();
+                              if (!context.mounted) return;
+                              if (status == 'started') {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: const Text(
+                                      'Floating bubble active! Open any payment receipt and tap the green icon to extract.',
+                                    ),
+                                    backgroundColor: Colors.green.shade800,
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              } else if (status == 'needs_overlay') {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Please enable "Display over other apps" in Settings, then toggle this switch ON again.',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              } else if (status == 'denied') {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Screen capture permission was denied.'),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
