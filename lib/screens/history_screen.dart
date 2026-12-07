@@ -25,6 +25,99 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String _activeTab = 'batches'; // 'batches' or 'single'
   DateTime? _filterDate;
   bool _isFetchingSheets = false;
+  bool _isSelectionMode = false;
+  final Set<int> _selectedSingleIndices = {};
+  final Set<String> _selectedBatchItemKeys = {};
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedSingleIndices.clear();
+      _selectedBatchItemKeys.clear();
+    });
+  }
+
+  String _batchItemKey(BatchRecord batch, int itemIdx) => '${batch.id}::$itemIdx';
+
+  List<UpiTransaction> get _selectedTransactions {
+    if (_activeTab == 'single') {
+      final singles = _filteredSingles;
+      final sorted = _selectedSingleIndices.where((i) => i >= 0 && i < singles.length).toList()..sort();
+      return [for (final i in sorted) singles[i]];
+    }
+    final selected = <UpiTransaction>[];
+    for (final batch in _filteredBatches) {
+      for (int idx = 0; idx < batch.items.length; idx++) {
+        if (_selectedBatchItemKeys.contains(_batchItemKey(batch, idx))) {
+          selected.add(batch.items[idx]);
+        }
+      }
+    }
+    return selected;
+  }
+
+  String _formatSelectedTransactions(List<UpiTransaction> items) {
+    if (items.length == 1) {
+      return items.first.toFormattedString();
+    }
+    final buffer = StringBuffer();
+    for (int i = 0; i < items.length; i++) {
+      buffer.writeln(items[i].toFormattedString(transactionIndex: i + 1));
+      if (i < items.length - 1) {
+        buffer.writeln();
+      }
+    }
+    return buffer.toString().trim();
+  }
+
+  void _shareSelected() {
+    final items = _selectedTransactions;
+    if (items.isEmpty) return;
+    SharePlus.instance.share(
+      ShareParams(text: _formatSelectedTransactions(items)),
+    );
+  }
+
+  void _copySelected() {
+    final items = _selectedTransactions;
+    if (items.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: _formatSelectedTransactions(items)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Copied ${items.length} selected ${items.length == 1 ? 'log' : 'logs'}!'),
+        backgroundColor: Colors.green.shade700,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _toggleSelectAll() {
+    setState(() {
+      if (_activeTab == 'single') {
+        final singles = _filteredSingles;
+        if (_selectedSingleIndices.length == singles.length) {
+          _selectedSingleIndices.clear();
+        } else {
+          _selectedSingleIndices
+            ..clear()
+            ..addAll(List.generate(singles.length, (i) => i));
+        }
+      } else {
+        final batches = _filteredBatches;
+        final allKeys = <String>[
+          for (final batch in batches)
+            for (int idx = 0; idx < batch.items.length; idx++) _batchItemKey(batch, idx),
+        ];
+        if (_selectedBatchItemKeys.length == allKeys.length && allKeys.isNotEmpty) {
+          _selectedBatchItemKeys.clear();
+        } else {
+          _selectedBatchItemKeys
+            ..clear()
+            ..addAll(allKeys);
+        }
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -40,6 +133,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       _batches = batches;
       _singleHistory = singles;
       _isLoading = false;
+      _isSelectionMode = false;
+      _selectedSingleIndices.clear();
+      _selectedBatchItemKeys.clear();
       // Default to singles if no batches exist
       if (_batches.isEmpty && _singleHistory.isNotEmpty) {
         _activeTab = 'single';
@@ -72,6 +168,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (picked != null) {
       setState(() {
         _filterDate = picked;
+        _selectedSingleIndices.clear();
+        _selectedBatchItemKeys.clear();
       });
     }
   }
@@ -712,23 +810,95 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final selectedItems = _selectedTransactions;
+    final hasAnyItems = _activeTab == 'batches'
+        ? _filteredBatches.any((b) => b.items.isNotEmpty)
+        : _filteredSingles.isNotEmpty;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Extraction History'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-            onPressed: _loadAll,
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_sweep_outlined),
-            tooltip: 'Clear History',
-            onPressed: _clearAll,
-          ),
-          const UserProfileAvatar(),
-        ],
+        leading: _isSelectionMode
+            ? IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Cancel Selection',
+                onPressed: _exitSelectionMode,
+              )
+            : null,
+        title: Text(
+          _isSelectionMode
+              ? '${selectedItems.length} Selected'
+              : 'Extraction History',
+        ),
+        actions: _isSelectionMode
+            ? [
+                IconButton(
+                  icon: const Icon(Icons.select_all),
+                  tooltip: 'Select / Deselect All',
+                  onPressed: _toggleSelectAll,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copy),
+                  tooltip: 'Copy Selected',
+                  onPressed: selectedItems.isEmpty ? null : _copySelected,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.share),
+                  tooltip: 'Share Selected',
+                  onPressed: selectedItems.isEmpty ? null : _shareSelected,
+                ),
+              ]
+            : [
+                if (hasAnyItems)
+                  IconButton(
+                    icon: const Icon(Icons.checklist),
+                    tooltip: 'Select Logs to Share',
+                    onPressed: () => setState(() => _isSelectionMode = true),
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Refresh',
+                  onPressed: _loadAll,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  tooltip: 'Clear History',
+                  onPressed: _clearAll,
+                ),
+                const UserProfileAvatar(),
+              ],
       ),
+      bottomNavigationBar: _isSelectionMode && selectedItems.isNotEmpty
+          ? SafeArea(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  border: Border(
+                    top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.copy, size: 18),
+                        label: Text('Copy (${selectedItems.length})'),
+                        onPressed: _copySelected,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.share, size: 18),
+                        label: Text('Share (${selectedItems.length})'),
+                        onPressed: _shareSelected,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : null,
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Column(
@@ -751,7 +921,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ],
                     selected: {_activeTab},
                     onSelectionChanged: (set) {
-                      setState(() => _activeTab = set.first);
+                      setState(() {
+                        _activeTab = set.first;
+                        _isSelectionMode = false;
+                        _selectedSingleIndices.clear();
+                        _selectedBatchItemKeys.clear();
+                      });
                     },
                   ),
                 ),
@@ -801,7 +976,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           icon: const Icon(Icons.close, size: 16),
                           tooltip: 'Clear Date Filter',
                           visualDensity: VisualDensity.compact,
-                          onPressed: () => setState(() => _filterDate = null),
+                          onPressed: () => setState(() {
+                            _filterDate = null;
+                            _selectedSingleIndices.clear();
+                            _selectedBatchItemKeys.clear();
+                          }),
                         ),
                       const Spacer(),
                       FilledButton.tonalIcon(
@@ -873,19 +1052,52 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ? batch.totalCharges.toInt().toString()
             : batch.totalCharges.toStringAsFixed(2);
 
+        final batchAllSelected = batch.items.isNotEmpty &&
+            List.generate(batch.items.length, (idx) => _batchItemKey(batch, idx))
+                .every(_selectedBatchItemKeys.contains);
+        final batchSomeSelected = List.generate(
+          batch.items.length,
+          (idx) => _batchItemKey(batch, idx),
+        ).any(_selectedBatchItemKeys.contains);
+
         return Card(
           elevation: 1,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+            side: BorderSide(
+              color: batchSomeSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.outlineVariant,
+              width: batchSomeSelected ? 1.5 : 1,
+            ),
           ),
           child: ExpansionTile(
             shape: const Border(),
             collapsedShape: const Border(),
-            leading: CircleAvatar(
-              backgroundColor: Colors.green.shade50,
-              child: const Icon(Icons.inventory_2_outlined, color: Colors.green),
-            ),
+            leading: _isSelectionMode
+                ? Checkbox(
+                    value: batchAllSelected
+                        ? true
+                        : (batchSomeSelected ? null : false),
+                    tristate: true,
+                    onChanged: (_) {
+                      setState(() {
+                        final keys = List.generate(
+                          batch.items.length,
+                          (idx) => _batchItemKey(batch, idx),
+                        );
+                        if (batchAllSelected) {
+                          _selectedBatchItemKeys.removeAll(keys);
+                        } else {
+                          _selectedBatchItemKeys.addAll(keys);
+                        }
+                      });
+                    },
+                  )
+                : CircleAvatar(
+                    backgroundColor: Colors.green.shade50,
+                    child: const Icon(Icons.inventory_2_outlined, color: Colors.green),
+                  ),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -964,14 +1176,54 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (itemCtx, itemIdx) {
                           final item = batch.items[itemIdx];
+                          final itemKey = _batchItemKey(batch, itemIdx);
+                          final isSelected = _selectedBatchItemKeys.contains(itemKey);
                           final itemAmt = item.amount % 1 == 0
                               ? item.amount.toInt().toString()
                               : item.amount.toStringAsFixed(2);
 
                           return ListTile(
                             dense: true,
+                            selected: isSelected,
                             contentPadding: EdgeInsets.zero,
-                            onTap: () => _showTransactionDetailSheet(item),
+                            leading: _isSelectionMode
+                                ? Checkbox(
+                                    value: isSelected,
+                                    visualDensity: VisualDensity.compact,
+                                    onChanged: (_) {
+                                      setState(() {
+                                        if (isSelected) {
+                                          _selectedBatchItemKeys.remove(itemKey);
+                                        } else {
+                                          _selectedBatchItemKeys.add(itemKey);
+                                        }
+                                      });
+                                    },
+                                  )
+                                : null,
+                            onLongPress: () {
+                              setState(() {
+                                _isSelectionMode = true;
+                                if (isSelected) {
+                                  _selectedBatchItemKeys.remove(itemKey);
+                                } else {
+                                  _selectedBatchItemKeys.add(itemKey);
+                                }
+                              });
+                            },
+                            onTap: () {
+                              if (_isSelectionMode) {
+                                setState(() {
+                                  if (isSelected) {
+                                    _selectedBatchItemKeys.remove(itemKey);
+                                  } else {
+                                    _selectedBatchItemKeys.add(itemKey);
+                                  }
+                                });
+                              } else {
+                                _showTransactionDetailSheet(item);
+                              }
+                            },
                             title: Text(
                               '${itemIdx + 1}. ${item.name}',
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
@@ -1064,16 +1316,47 @@ class _HistoryScreenState extends State<HistoryScreen> {
       itemBuilder: (ctx, i) {
         final item = singles[i];
         final isOut = item.direction.contains('OUT');
+        final isSelected = _selectedSingleIndices.contains(i);
         final itemAmt = item.amount % 1 == 0
             ? item.amount.toInt().toString()
             : item.amount.toStringAsFixed(2);
 
         return Card(
-          elevation: 0.8,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          elevation: isSelected ? 2 : 0.8,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
+              : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: isSelected
+                ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)
+                : BorderSide.none,
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => _showTransactionDetailSheet(item),
+            onLongPress: () {
+              setState(() {
+                _isSelectionMode = true;
+                if (isSelected) {
+                  _selectedSingleIndices.remove(i);
+                } else {
+                  _selectedSingleIndices.add(i);
+                }
+              });
+            },
+            onTap: () {
+              if (_isSelectionMode) {
+                setState(() {
+                  if (isSelected) {
+                    _selectedSingleIndices.remove(i);
+                  } else {
+                    _selectedSingleIndices.add(i);
+                  }
+                });
+              } else {
+                _showTransactionDetailSheet(item);
+              }
+            },
             child: Padding(
               padding: const EdgeInsets.all(14),
             child: Column(
@@ -1085,6 +1368,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     Expanded(
                       child: Row(
                         children: [
+                          if (_isSelectionMode)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Icon(
+                                isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                                color: isSelected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.grey,
+                              ),
+                            ),
                           CircleAvatar(
                             radius: 16,
                             backgroundColor: isOut ? Colors.red.shade100 : Colors.green.shade100,
