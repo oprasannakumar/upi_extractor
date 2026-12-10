@@ -544,7 +544,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.share, size: 17),
@@ -555,7 +555,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 6),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.table_chart, size: 17, color: Colors.green),
@@ -566,9 +570,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Expanded(
-                        child: FilledButton.icon(
+                        child: FilledButton.tonalIcon(
                           icon: const Icon(Icons.edit_outlined, size: 17),
                           label: const Text('Edit'),
                           onPressed: () {
@@ -1465,67 +1469,73 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   ],
                 ),
-                const Divider(height: 20),
-                Row(
+                const Divider(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            avatar: const Icon(Icons.account_balance, size: 14),
-                            label: Text(
-                              item.account,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            avatar: const Icon(Icons.category, size: 14),
-                            label: Text(
-                              item.category,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ],
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      avatar: const Icon(Icons.account_balance, size: 14),
+                      label: Text(
+                        item.account,
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          tooltip: 'Edit & Save',
-                          onPressed: () => _showEditTransactionSheet(item),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.table_chart, size: 18, color: Colors.green),
-                          tooltip: 'Sync to Sheets',
-                          onPressed: () => _syncToSheets([item]),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.copy, size: 18),
-                          tooltip: 'Copy details',
-                          onPressed: () => _copySingle(item),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.share, size: 18),
-                          tooltip: 'Share details',
-                          onPressed: () => _shareSingle(item),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.send_to_mobile, size: 18),
-                          tooltip: 'Send to Daily Finance',
-                          onPressed: () => _sendSingleToDailyFinance(item),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.delete_outline, size: 18, color: Colors.red.shade400),
-                          tooltip: 'Delete',
-                          onPressed: () => _deleteSingle(i),
-                        ),
-                      ],
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      avatar: const Icon(Icons.category, size: 14),
+                      label: Text(
+                        item.category,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      ),
+                      icon: const Icon(Icons.send_to_mobile, size: 16),
+                      label: const Text('Daily Finance', style: TextStyle(fontSize: 12)),
+                      onPressed: () => _sendSingleToDailyFinance(item),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      tooltip: 'Edit & Save',
+                      onPressed: () => _showEditTransactionSheet(item),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.table_chart, size: 18, color: Colors.green),
+                      tooltip: 'Sync to Sheets',
+                      onPressed: () => _syncToSheets([item]),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.copy, size: 18),
+                      tooltip: 'Copy details',
+                      onPressed: () => _copySingle(item),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.share, size: 18),
+                      tooltip: 'Share details',
+                      onPressed: () => _shareSingle(item),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.delete_outline, size: 18, color: Colors.red.shade400),
+                      tooltip: 'Delete',
+                      onPressed: () => _deleteSingle(i),
                     ),
                   ],
                 ),
