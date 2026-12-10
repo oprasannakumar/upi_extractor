@@ -7,6 +7,7 @@ import '../models/batch_record.dart';
 import '../models/upi_transaction.dart';
 import '../services/ai_pipeline_service.dart';
 import '../services/category_mapping_service.dart';
+import '../services/daily_finance_launcher.dart';
 import '../services/google_sheets_service.dart';
 import '../services/history_service.dart';
 import '../services/mapping_service.dart';
@@ -279,6 +280,11 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
     );
   }
 
+  void _sendAllToDailyFinance() {
+    if (_processedResults.isEmpty) return;
+    DailyFinanceLauncher.sendText(_buildAllFormattedText());
+  }
+
   @override
   Widget build(BuildContext context) {
     final double totalAmount = _processedResults.fold(0, (sum, item) => sum + item.amount);
@@ -298,6 +304,11 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
               icon: const Icon(Icons.share),
               tooltip: 'Share All Formatted',
               onPressed: _shareAllFormatted,
+            ),
+            IconButton(
+              icon: const Icon(Icons.send_to_mobile),
+              tooltip: 'Send All to Daily Finance',
+              onPressed: _sendAllToDailyFinance,
             ),
           ],
         ],
@@ -506,6 +517,13 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
                                           );
                                         },
                                       ),
+                                      TextButton.icon(
+                                        icon: const Icon(Icons.send_to_mobile, size: 16),
+                                        label: const Text('Daily Finance'),
+                                        onPressed: () => DailyFinanceLauncher.sendText(
+                                          item.toFormattedString(transactionIndex: i + 1),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ],
@@ -549,6 +567,13 @@ class _BatchProcessingScreenState extends State<BatchProcessingScreen> {
                     onPressed: _shareAllFormatted,
                     icon: const Icon(Icons.share),
                     tooltip: 'Share All',
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(padding: const EdgeInsets.all(14)),
+                    onPressed: _sendAllToDailyFinance,
+                    icon: const Icon(Icons.send_to_mobile),
+                    tooltip: 'Send All to Daily Finance',
                   ),
                   const SizedBox(width: 8),
                   Expanded(

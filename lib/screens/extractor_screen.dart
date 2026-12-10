@@ -9,6 +9,7 @@ import '../models/category_mapping.dart';
 import '../models/upi_transaction.dart';
 import '../services/ai_pipeline_service.dart';
 import '../services/category_mapping_service.dart';
+import '../services/daily_finance_launcher.dart';
 import '../services/gemini_service.dart';
 import '../services/google_sheets_service.dart';
 import '../services/groq_service.dart';
@@ -231,6 +232,11 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
     SharePlus.instance.share(
       ShareParams(text: _extractedTransaction!.toFormattedString()),
     );
+  }
+
+  void _sendToDailyFinance() {
+    if (_extractedTransaction == null) return;
+    DailyFinanceLauncher.sendText(_extractedTransaction!.toFormattedString());
   }
 
   void _showSettingsDialog() async {
@@ -728,6 +734,11 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
                                 tooltip: 'Share Output',
                                 onPressed: _shareExtractedData,
                               ),
+                              IconButton(
+                                icon: const Icon(Icons.send_to_mobile),
+                                tooltip: 'Send to Daily Finance',
+                                onPressed: _sendToDailyFinance,
+                              ),
                             ],
                           ),
                         ],
@@ -794,6 +805,22 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: _sendToDailyFinance,
+                          icon: const Icon(Icons.send_to_mobile, size: 18),
+                          label: const Text(
+                            'Send to Daily Finance',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       // Secondary Action Buttons

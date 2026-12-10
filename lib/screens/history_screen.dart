@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/batch_record.dart';
 import '../models/upi_transaction.dart';
 import '../services/category_mapping_service.dart';
+import '../services/daily_finance_launcher.dart';
 import '../services/google_sheets_service.dart';
 import '../services/history_service.dart';
 import '../widgets/google_sheets_sheet.dart';
@@ -76,6 +77,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     SharePlus.instance.share(
       ShareParams(text: _formatSelectedTransactions(items)),
     );
+  }
+
+  void _sendSelectedToDailyFinance() {
+    final items = _selectedTransactions;
+    if (items.isEmpty) return;
+    DailyFinanceLauncher.sendText(_formatSelectedTransactions(items));
   }
 
   void _copySelected() {
@@ -254,6 +261,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  void _sendBatchToDailyFinance(BatchRecord batch) {
+    DailyFinanceLauncher.sendText(batch.toFormattedBatchText());
+  }
+
   void _copySingle(UpiTransaction tx) {
     Clipboard.setData(ClipboardData(text: tx.toFormattedString()));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -268,6 +279,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     SharePlus.instance.share(
       ShareParams(text: tx.toFormattedString()),
     );
+  }
+
+  void _sendSingleToDailyFinance(UpiTransaction tx) {
+    DailyFinanceLauncher.sendText(tx.toFormattedString());
   }
 
   Future<void> _deleteBatch(int index) async {
@@ -505,6 +520,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.send_to_mobile, size: 18),
+                      label: const Text('Send to Daily Finance'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _sendSingleToDailyFinance(tx);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -846,6 +873,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   tooltip: 'Share Selected',
                   onPressed: selectedItems.isEmpty ? null : _shareSelected,
                 ),
+                IconButton(
+                  icon: const Icon(Icons.send_to_mobile),
+                  tooltip: 'Send Selected to Daily Finance',
+                  onPressed: selectedItems.isEmpty ? null : _sendSelectedToDailyFinance,
+                ),
               ]
             : [
                 if (hasAnyItems)
@@ -886,12 +918,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         onPressed: _copySelected,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton.icon(
+                      child: FilledButton.tonalIcon(
                         icon: const Icon(Icons.share, size: 18),
                         label: Text('Share (${selectedItems.length})'),
                         onPressed: _shareSelected,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.send_to_mobile, size: 18),
+                        label: const Text('Daily Fin'),
+                        onPressed: _sendSelectedToDailyFinance,
                       ),
                     ),
                   ],
@@ -1151,6 +1191,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           icon: const Icon(Icons.share, size: 18),
                           tooltip: 'Share Batch',
                           onPressed: () => _shareBatch(batch),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filled(
+                          icon: const Icon(Icons.send_to_mobile, size: 18),
+                          tooltip: 'Send Batch to Daily Finance',
+                          onPressed: () => _sendBatchToDailyFinance(batch),
                         ),
                         const SizedBox(width: 8),
                         IconButton.filledTonal(
@@ -1468,6 +1514,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           icon: const Icon(Icons.share, size: 18),
                           tooltip: 'Share details',
                           onPressed: () => _shareSingle(item),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.send_to_mobile, size: 18),
+                          tooltip: 'Send to Daily Finance',
+                          onPressed: () => _sendSingleToDailyFinance(item),
                         ),
                         IconButton(
                           icon: Icon(Icons.delete_outline, size: 18, color: Colors.red.shade400),
