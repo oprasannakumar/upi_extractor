@@ -6,6 +6,7 @@ import 'screens/batch_processing_screen.dart';
 import 'screens/extractor_screen.dart';
 import 'screens/history_screen.dart';
 import 'services/google_sheets_service.dart';
+import 'services/share_extraction_queue.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,7 +50,8 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   StreamSubscription? _intentSub;
-  String? _sharedSinglePath;
+  final ValueNotifier<List<String>> _pendingSharedPathsNotifier =
+      ValueNotifier<List<String>>(const []);
 
   @override
   void initState() {
@@ -86,11 +88,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     if (imagePaths.isEmpty) return;
 
-    if (imagePaths.length == 1) {
+    if (imagePaths.length == 1 || ShareExtractionQueue.instance.isProcessing) {
       setState(() {
-        _sharedSinglePath = imagePaths.first;
         _currentIndex = 0; // Go to extractor tab
       });
+      _pendingSharedPathsNotifier.value = [
+        ..._pendingSharedPathsNotifier.value,
+        ...imagePaths,
+      ];
     } else {
       // Open batch processing
       Navigator.push(
@@ -105,6 +110,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void dispose() {
     _intentSub?.cancel();
+    _pendingSharedPathsNotifier.dispose();
     super.dispose();
   }
 
@@ -112,8 +118,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget build(BuildContext context) {
     final List<Widget> screens = [
       ExtractorScreen(
-        key: ValueKey(_sharedSinglePath),
-        sharedImagePath: _sharedSinglePath,
+        sharedImageQueueNotifier: _pendingSharedPathsNotifier,
       ),
       const AccountMappingsScreen(),
       const HistoryScreen(),

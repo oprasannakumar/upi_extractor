@@ -15,14 +15,20 @@ import '../services/google_sheets_service.dart';
 import '../services/groq_service.dart';
 import '../services/history_service.dart';
 import '../services/mapping_service.dart';
+import '../services/share_extraction_queue.dart';
 import '../widgets/google_sheets_sheet.dart';
 import '../widgets/user_profile_avatar.dart';
 import 'batch_processing_screen.dart';
 
 class ExtractorScreen extends StatefulWidget {
   final String? sharedImagePath;
+  final ValueNotifier<List<String>>? sharedImageQueueNotifier;
 
-  const ExtractorScreen({super.key, this.sharedImagePath});
+  const ExtractorScreen({
+    super.key,
+    this.sharedImagePath,
+    this.sharedImageQueueNotifier,
+  });
 
   @override
   State<ExtractorScreen> createState() => _ExtractorScreenState();
@@ -42,14 +48,55 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
   @override
   void initState() {
     super.initState();
+    widget.sharedImageQueueNotifier?.addListener(_onIncomingSharedQueue);
     _initAndCheckShared();
+  }
+
+  @override
+  void dispose() {
+    widget.sharedImageQueueNotifier?.removeListener(_onIncomingSharedQueue);
+    super.dispose();
+  }
+
+  void _onIncomingSharedQueue() {
+    _consumeIncomingSharedQueue();
+  }
+
+  void _consumeIncomingSharedQueue() {
+    final notifier = widget.sharedImageQueueNotifier;
+    if (notifier == null || notifier.value.isEmpty) return;
+    final paths = List<String>.from(notifier.value);
+    notifier.value = const [];
+    _enqueueSharedPaths(paths);
+  }
+
+  void _enqueueSharedPaths(List<String> paths) {
+    if (paths.isEmpty) return;
+    final wasBusy = ShareExtractionQueue.instance.isProcessing || _isProcessing;
+    ShareExtractionQueue.instance.enqueue(
+      paths,
+      (path) => _processFile(File(path)),
+    );
+    if (wasBusy && mounted) {
+      final waiting = ShareExtractionQueue.instance.pendingCount;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Queued ${paths.length} ${paths.length == 1 ? 'image' : 'images'} ($waiting waiting) — finishing current extraction first',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   Future<void> _initAndCheckShared() async {
     if (widget.sharedImagePath != null && widget.sharedImagePath!.isNotEmpty) {
-      if (mounted) {
-        _processFile(File(widget.sharedImagePath!));
-      }
+      _enqueueSharedPaths([widget.sharedImagePath!]);
+    } else if (widget.sharedImageQueueNotifier != null &&
+        widget.sharedImageQueueNotifier!.value.isNotEmpty) {
+      _consumeIncomingSharedQueue();
     } else {
       _loadSettings();
     }
@@ -136,7 +183,7 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
   Future<void> _pickAndProcess(ImageSource source) async {
     final pickedFile = await _picker.pickImage(source: source);
     if (pickedFile == null) return;
-    _processFile(File(pickedFile.path));
+    _enqueueSharedPaths([pickedFile.path]);
   }
 
   Future<void> _syncToSheets(UpiTransaction tx, {bool isAuto = false}) async {
@@ -670,12 +717,21 @@ class _ExtractorScreenState extends State<ExtractorScreen> {
                   children: [
                     const CircularProgressIndicator(),
                     const SizedBox(height: 14),
-                    Text(
-                      _currentPipelineStatus.isNotEmpty
-                          ? _currentPipelineStatus
-                          : 'Extracting Details with $bannerTitle...',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ValueListenableBuilder<int>(
+                      valueListenable: ShareExtractionQueue.instance.pendingCountNotifier,
+                      builder: (_, queuedCount, _) {
+                        final baseStatus = _currentPipelineStatus.isNotEmpty
+                            ? _currentPipelineStatus
+                            : 'Extracting Details with $bannerTitle...';
+                        final statusText = queuedCount > 0
+                            ? '$baseStatus\n($queuedCount queued in background)'
+                            : baseStatus;
+                        return Text(
+                          statusText,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontWeight: FontWeight.w500),
+                        );
+                      },
                     ),
                   ],
                 ),
